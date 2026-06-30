@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Moodframe - Emotion Music AI</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #0b0b0f;
+            --text-color: #f3f4f6;
+            --glass-bg: rgba(255, 255, 255, 0.05);
+            --glass-border: rgba(255, 255, 255, 0.1);
+            
+            --happy: #fbbf24;
+            --sad: #3b82f6;
+            --angry: #ef4444;
+            --fear: #8b5cf6;
+            --surprise: #06b6d4;
+            --disgust: #10b981;
+            --neutral: #9ca3af;
+            --contempt: #d946ef;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+            color: var(--text-color);
+            font-family: 'Outfit', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow-x: hidden;
+        }
+
+        /* Glassmorphism Container */
+        .app-container {
+            background: var(--glass-bg);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid var(--glass-border);
+            border-radius: 24px;
+            padding: 40px;
+            text-align: center;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            max-width: 800px;
+            width: 90%;
+            position: relative;
+        }
+
+        h1 {
+            font-weight: 700;
+            font-size: 2.5rem;
+            margin-top: 0;
+            background: -webkit-linear-gradient(45deg, #ff6b6b, #4ecdc4);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 30px;
+        }
+
+        /* Video Frame with Dynamic Border */
+        .video-wrapper {
+            position: relative;
+            display: inline-block;
+            border-radius: 16px;
+            padding: 8px;
+            transition: all 0.5s ease;
+            box-shadow: 0 0 20px rgba(0,0,0,0.3);
+            border: 4px solid transparent; /* Default */
+        }
+
+        video#video {
+            width: 640px;
+            max-width: 100%;
+            border-radius: 12px;
+            display: block;
+            transform: scaleX(-1); /* mirror, like a selfie cam */
+        }
+
+        canvas#overlay {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            width: calc(100% - 16px);
+            height: calc(100% - 16px);
+            border-radius: 12px;
+            pointer-events: none;
+            transform: scaleX(-1); /* match the mirrored video */
+        }
+
+        /* Pulsing Beat Animation */
+        @keyframes pulse-beat {
+            0% { box-shadow: 0 0 10px var(--current-color), 0 0 20px var(--current-color); transform: scale(1); }
+            50% { box-shadow: 0 0 30px var(--current-color), 0 0 60px var(--current-color); transform: scale(1.02); }
+            100% { box-shadow: 0 0 10px var(--current-color), 0 0 20px var(--current-color); transform: scale(1); }
+        }
+
+        .playing-beat {
+            animation: pulse-beat 1.5s infinite ease-in-out;
+        }
+
+        /* Notification Badge */
+        .notification {
+            position: absolute;
+            top: -20px;
+            right: -20px;
+            background: rgba(0, 0, 0, 0.8);
+            border: 1px solid var(--glass-border);
+            padding: 12px 24px;
+            border-radius: 999px;
+            font-weight: 500;
+            font-size: 1.1rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            pointer-events: none;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+        }
+
+        .notification.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .music-icon {
+            animation: bounce 1s infinite alternate;
+        }
+
+        @keyframes bounce {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(-4px); }
+        }
+
+        .caption {
+            margin-top: 20px;
+            color: #9ca3af;
+            font-size: 1.1rem;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        .btn {
+            display: inline-block;
+            margin-top: 30px;
+            padding: 12px 32px;
+            border-radius: 999px;
+            border: 1px solid var(--glass-border);
+            background: rgba(255,255,255,0.1);
+            color: var(--text-color);
+            text-decoration: none;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 1.1rem;
+            font-weight: 500;
+            transition: all 0.3s ease;
+        }
+
+        .btn:hover {
+            background: rgba(255,255,255,0.2);
+            transform: translateY(-2px);
+        }
+
+        /* Start Overlay */
+        #start-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 12, 41, 0.95);
+            backdrop-filter: blur(10px);
+            z-index: 9999;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        #start-btn {
+            font-size: 1.5rem;
+            padding: 20px 50px;
+            background: linear-gradient(45deg, #ff6b6b, #4ecdc4);
+            border: none;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+        }
+        
+        /* Hidden YouTube Player Container */
+        #youtube-player-container {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            top: -9999px;
+            left: -9999px;
+            visibility: hidden;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="start-overlay">
+        <h2 style="font-size: 2rem; margin: 0;">Moodframe AI</h2>
+        <p style="color: #9ca3af; max-width: 400px; text-align: center; margin-bottom: 20px;">Click below to grant audio permissions and start the emotion scanner.</p>
+        <button class="btn" id="start-btn">Start Experience</button>
+    </div>
+
+    <div class="app-container">
+        <h1>What's on your face, becomes a song.</h1>
+
+        <div class="video-wrapper" id="video-wrapper">
+            <!-- Notification Badge -->
+            <div class="notification" id="notification">
+                <span class="music-icon">🎵</span>
+                <span id="notification-text">Playing Happy Mode</span>
+            </div>
+            
+            <video id="video" autoplay playsinline muted></video>
+            <canvas id="overlay"></canvas>
+        </div>
+
+        <div class="caption" id="caption">Scanning your expression...</div>
+        
+        <div style="margin-top: 15px; display: flex; gap: 10px; justify-content: center;">
+            <button class="btn" id="pause-btn" style="background: rgba(239, 68, 68, 0.2); border-color: rgba(239, 68, 68, 0.5);">Pause Scanning</button>
+            <button class="btn" id="reset-btn" style="display: none;">Scan again</button>
+        </div>
+    </div>
+
+    <!-- Hidden Audio Player -->
+    <audio id="music-player" loop></audio>
+
+<script>
+    // Backend API base — change this if the frontend is hosted separately
+    // from the Flask backend. Leave as "" when loading the page directly
+    // from the Flask server (same origin). Set to e.g.
+    // "http://192.168.1.15:5001" only if frontend/backend are on different
+    // origins.
+    var API_BASE = "";
+
+    var player = document.getElementById('music-player');
+    var videoEl = document.getElementById('video');
+    var overlay = document.getElementById('overlay');
+    var overlayCtx = overlay.getContext('2d');
+
+    // Hidden canvas used only to grab JPEG snapshots from the live video
+    // for sending to the backend -- never shown to the user.
+    var captureCanvas = document.createElement('canvas');
+    var captureCtx = captureCanvas.getContext('2d');
+
+    // UI Elements
+    var startOverlay = document.getElementById('start-overlay');
+    var startBtn = document.getElementById('start-btn');
+    var videoWrapper = document.getElementById('video-wrapper');
+    var notification = document.getElementById('notification');
+    var notificationText = document.getElementById('notification-text');
+    var caption = document.getElementById('caption');
+    var resetBtn = document.getElementById('reset-btn');
+    var pauseBtn = document.getElementById('pause-btn');
+
+    var captureLoop;
+    var statusPolling;
+    var isPaused = false;
+    var isBusy = false; // prevents overlapping /analyze_frame requests
+
+    // Color Map for emotions
+    var colorMap = {
+        'happy': 'var(--happy)',
+        'sad': 'var(--sad)',
+        'angry': 'var(--angry)',
+        'fear': 'var(--fear)',
+        'surprise': 'var(--surprise)',
+        'disgust': 'var(--disgust)',
+        'neutral': 'var(--neutral)',
+        'contempt': 'var(--contempt)'
+    };
+
+    function startCamera() {
+        // Works on laptop (webcam) and phone (front/rear camera) the same
+        // way -- whichever device's browser this runs in supplies its own
+        // camera via getUserMedia.
+        return navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false
+        }).then(function(stream) {
+            videoEl.srcObject = stream;
+            return new Promise(function(resolve) {
+                videoEl.onloadedmetadata = function() {
+                    videoEl.play();
+                    overlay.width = videoEl.videoWidth;
+                    overlay.height = videoEl.videoHeight;
+                    captureCanvas.width = videoEl.videoWidth;
+                    captureCanvas.height = videoEl.videoHeight;
+                    resolve();
+                };
+            });
+        }).catch(function(err) {
+            caption.innerText = 'Camera access denied or unavailable: ' + err.message;
+            throw err;
+        });
+    }
+
+    function captureAndAnalyze() {
+        if (isBusy || isPaused) return;
+        if (!videoEl.videoWidth) return;
+
+        isBusy = true;
+        captureCtx.drawImage(videoEl, 0, 0, captureCanvas.width, captureCanvas.height);
+        var dataUrl = captureCanvas.toDataURL('image/jpeg', 0.7);
+
+        fetch(API_BASE + '/analyze_frame', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ image: dataUrl })
+        })
+        .then(r => r.json())
+        .then(data => {
+            drawOverlay(data);
+        })
+        .catch(err => console.log('analyze_frame error:', err))
+        .finally(() => { isBusy = false; });
+    }
+
+    function drawOverlay(data) {
+        overlayCtx.clearRect(0, 0, overlay.width, overlay.height);
+
+        if (data.detection_active === false) {
+            return;
+        }
+
+        if (!data.faces || data.faces.length === 0) {
+            return;
+        }
+
+        data.faces.forEach(function(face) {
+            var x = face.x * overlay.width;
+            var y = face.y * overlay.height;
+            var w = face.w * overlay.width;
+            var h = face.h * overlay.height;
+
+            overlayCtx.strokeStyle = '#22c55e';
+            overlayCtx.lineWidth = 3;
+            overlayCtx.strokeRect(x, y, w, h);
+
+            var label = face.emotion || 'Detecting...';
+            overlayCtx.font = '20px Outfit, sans-serif';
+            overlayCtx.fillStyle = '#22c55e';
+            // Mirror the text back so it reads correctly despite the
+            // canvas being flipped via CSS to match the mirrored video.
+            overlayCtx.save();
+            overlayCtx.translate(x + w / 2, y - 10);
+            overlayCtx.scale(-1, 1);
+            overlayCtx.textAlign = 'center';
+            overlayCtx.fillText(label, 0, 0);
+            overlayCtx.restore();
+        });
+    }
+
+    startBtn.addEventListener('click', function() {
+        startOverlay.style.display = 'none';
+
+        // Unlock audio context by playing/pausing
+        player.play().catch(function() {});
+        player.pause();
+
+        // Frontend explicitly tells backend to (re)initialize detection state,
+        // then starts this device's own camera and begins sending frames.
+        fetch(API_BASE + '/init')
+            .then(startCamera)
+            .then(function() {
+                captureLoop = setInterval(captureAndAnalyze, 700);
+                statusPolling = setInterval(poll, 1200);
+            })
+            .catch(function(err) {
+                console.log('Startup error:', err);
+            });
+    });
+
+    function poll() {
+        fetch(API_BASE + '/status?t=' + new Date().getTime())
+            .then(r => r.json())
+            .then(data => {
+                if (data.locked) {
+                    clearInterval(statusPolling);
+                    clearInterval(captureLoop);
+                    overlayCtx.clearRect(0, 0, overlay.width, overlay.height);
+                    
+                    var emotion = data.emotion.toLowerCase();
+                    var color = colorMap[emotion] || '#fff';
+                    
+                    // Update UI
+                    caption.style.display = 'none';
+                    pauseBtn.style.display = 'none';
+                    resetBtn.style.display = 'inline-block';
+                    
+                    // Set Border Color & Animation
+                    videoWrapper.style.setProperty('--current-color', color);
+                    videoWrapper.style.borderColor = color;
+                    videoWrapper.classList.add('playing-beat');
+
+                    // Show Notification
+                    notificationText.innerText = `Playing ${data.emotion} Mode`;
+                    notification.style.borderColor = color;
+                    notification.classList.add('show');
+
+                    // Play Local Audio
+                    player.src = API_BASE + data.song;
+                    player.play().catch(e => console.log("Audio play prevented:", e));
+                }
+            });
+    }
+
+    resetBtn.addEventListener('click', function() {
+        fetch(API_BASE + '/reset').then(() => {
+            // Reset UI
+            videoWrapper.classList.remove('playing-beat');
+            videoWrapper.style.borderColor = 'transparent';
+            notification.classList.remove('show');
+            resetBtn.style.display = 'none';
+            pauseBtn.style.display = 'inline-block';
+            caption.style.display = 'block';
+            caption.innerText = 'Scanning your expression...';
+            
+            // Stop Music
+            player.pause();
+            player.src = "";
+
+            if (!isPaused) {
+                captureLoop = setInterval(captureAndAnalyze, 700);
+                statusPolling = setInterval(poll, 1200);
+            }
+        });
+    });
+
+    pauseBtn.addEventListener('click', function() {
+        if (isPaused) {
+            // Resume
+            fetch(API_BASE + '/resume_detect').then(() => {
+                isPaused = false;
+                pauseBtn.innerText = "Pause Scanning";
+                pauseBtn.style.background = "rgba(239, 68, 68, 0.2)";
+                pauseBtn.style.borderColor = "rgba(239, 68, 68, 0.5)";
+                caption.innerText = "Scanning your expression...";
+                captureLoop = setInterval(captureAndAnalyze, 700);
+                statusPolling = setInterval(poll, 1200);
+            });
+        } else {
+            // Pause
+            fetch(API_BASE + '/stop_detect').then(() => {
+                isPaused = true;
+                pauseBtn.innerText = "Resume Scanning";
+                pauseBtn.style.background = "rgba(16, 185, 129, 0.2)";
+                pauseBtn.style.borderColor = "rgba(16, 185, 129, 0.5)";
+                caption.innerText = "Scanning Paused";
+                clearInterval(captureLoop);
+                clearInterval(statusPolling);
+                overlayCtx.clearRect(0, 0, overlay.width, overlay.height);
+            });
+        }
+    });
+</script>
+
+</body>
+</html>
